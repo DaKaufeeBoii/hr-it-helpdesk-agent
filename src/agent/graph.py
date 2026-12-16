@@ -67,15 +67,29 @@ def _route_after_input_guard(state: AgentState) -> str:
 
 
 def agent_node(state: AgentState) -> dict[str, Any]:
+    from openai import RateLimitError
+
     settings = get_settings()
-    llm = ChatOpenAI(
-        model=settings.openai_model,
-        api_key=settings.openai_api_key,
-        base_url=settings.openai_base_url,
-        temperature=0,
-    ).bind_tools(ALL_TOOLS)
-    response = llm.invoke(state["messages"])
-    return {"messages": [response]}
+    models_to_try = [settings.openai_model]
+    for fallback in ("openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
+        if fallback not in models_to_try:
+            models_to_try.append(fallback)
+
+    last_err: Exception | None = None
+    for model_name in models_to_try:
+        try:
+            llm = ChatOpenAI(
+                model=model_name,
+                api_key=settings.openai_api_key,
+                base_url=settings.openai_base_url,
+                temperature=0,
+            ).bind_tools(ALL_TOOLS)
+            response = llm.invoke(state["messages"])
+            return {"messages": [response]}
+        except RateLimitError as exc:
+            last_err = exc
+            continue
+    raise last_err  # type: ignore[misc]
 
 
 def output_guard_node(state: AgentState) -> dict[str, Any]:
