@@ -56,10 +56,30 @@ def health() -> dict[str, str]:
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon() -> Response:
+    logo_path = Path(BASE_DIR) / "frontend" / "logo.jpg"
+    if logo_path.exists():
+        return FileResponse(logo_path, media_type="image/jpeg")
     return Response(status_code=204)
 
 
+@app.get("/logo.jpg", include_in_schema=False)
+def logo_asset() -> Response:
+    logo_path = Path(BASE_DIR) / "frontend" / "logo.jpg"
+    if logo_path.exists():
+        return FileResponse(logo_path, media_type="image/jpeg")
+    return Response(status_code=404)
+
+
+@app.get("/creator.jpg", include_in_schema=False)
+def creator_asset() -> Response:
+    creator_path = Path(BASE_DIR) / "frontend" / "creator.jpg"
+    if creator_path.exists():
+        return FileResponse(creator_path, media_type="image/jpeg")
+    return Response(status_code=404)
+
+
 @app.get("/")
+@app.get("/workspace")
 def index() -> FileResponse:
     html_path = Path(BASE_DIR) / "frontend" / "index.html"
     return FileResponse(html_path)
