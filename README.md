@@ -1,16 +1,17 @@
-# HR & IT Helpdesk Agent
+# Deskline — HR & IT Helpdesk Agent
 
 An agentic HR/IT Helpdesk assistant built with **LangGraph**, **FastAPI**, **Qdrant (RAG)**, **PostgreSQL via MCP**, **Input/Output Guardrails**, and **Voice I/O (Whisper STT + Edge-TTS)**.
 
 ## Architecture
 
-- **Agent Framework**: `LangGraph` (`src/agent/graph.py`) orchestrating guardrails, policy search, Postgres MCP lookups, and ticket creation.
+- **Agent Framework**: `LangGraph` (`src/agent/graph.py`) with `MemorySaver` per-session short-term memory, automatic Groq model fallback on rate limits, and live execution trace.
 - **RAG (`src/rag/ingest.py`)**: HR & IT policy markdown docs (`data/policies/`) chunked by section and indexed in **Qdrant**, returning source citations (`filename` + `section`).
-- **MCP (`src/mcp_server/postgres_mcp.py`)**: An `MCPServer` stdio server exposing read-only parameterized tools (`get_employee_leave_balance`, `get_employee_profile`, `get_employee_assets`, `list_employee_tickets`) backed by **PostgreSQL** (`data/seed.sql`).
+- **MCP (`src/mcp_server/postgres_mcp.py`)**: An `MCPServer` stdio server exposing read-only parameterized tools (`get_employee_leave_balance`, `get_employee_profile`, `get_employee_assets`, `list_employee_tickets`, plus fuzzy employee lookup) backed by **PostgreSQL** (`data/seed.sql`, 25 employees).
 - **Guardrails (`src/guardrails/`)**:
   - **Input Guardrail**: Blocks prompt-injection/jailbreak attempts and refuses non-HR/IT questions.
-  - **Output Guardrail**: Redacts PII (`SSN`, `SSN_LAST4`, `EMAIL`, `PHONE`, `SALARY`) before returning text or synthesizing voice.
+  - **Output Guardrail**: Redacts PII (`SSN`, `SSN_LAST4`, `EMAIL`, `PHONE` including Unicode formats, `SALARY`) before returning text or synthesizing voice.
 - **Voice (`src/voice/`)**: Browser `MediaRecorder` → `/api/voice` → **Whisper** (STT) → **same LangGraph + Guardrails pipeline** → **Edge-TTS / OpenAI TTS** MP3 playback.
+- **Frontend (`frontend/index.html`)**: Deskline web UI with chat history, downloadable transcripts, live tool/guardrail trace, and voice recording.
 - **Bonus (`create_ticket`)**: Creates helpdesk tickets in PostgreSQL `tickets` table (or Monday.com if `MONDAY_API_KEY` & `MONDAY_BOARD_ID` are set).
 
 ---
