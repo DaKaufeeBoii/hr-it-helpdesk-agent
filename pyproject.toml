@@ -1,0 +1,6 @@
+[project]
+name = "hr-it-helpdesk-agent"
+version = "1.0.0"
+description = "Agentic HR/IT Helpdesk Assistant with LangGraph, Qdrant RAG, Postgres MCP, Guardrails, and Voice I/O"
+readme = "README.md"
+requires-python = ">=3.11"

@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+qdrant_storage/
+.pytest_cache/
+*.wav
+*.mp3
+*.webm

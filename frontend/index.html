@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HR & IT Helpdesk Agent</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      height: calc(100vh - 48px);
+    }
+    header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header span { font-size: 0.8rem; color: var(--muted); }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 12px 15px;
+      border-radius: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #fff;
+    }
+    .msg.agent {
+      align-self: flex-start;
+      background: #0f172a;
+      border: 1px solid var(--border);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .badge.blocked { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--danger); }
+    .badge.pii { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid var(--warn); }
+    .badge.source { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid var(--ok); }
+    .composer {
+      display: flex;
+      gap: 10px;
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: #0f172a;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+    }
+    button.voice { background: #475569; }
+    button.voice.recording { background: var(--danger); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>HR & IT Helpdesk Agent</h1>
+      <span>RAG Policies • Postgres MCP • Guardrails • Voice</span>
+    </header>
+    <div id="messages">
+      <div class="msg agent">Hello! Ask me about HR/IT policies, employee leave or assets (e.g. "How many leave days does E102 have left?"), or ask me to create a helpdesk ticket. You can also use the Voice button.</div>
+    </div>
+    <form class="composer" id="chat-form">
+      <input id="query-input" type="text" placeholder="Ask an HR or IT question..." autocomplete="off" />
+      <button type="submit" id="send-btn">Send</button>
+      <button type="button" class="voice" id="voice-btn">🎤 Speak</button>
+    </form>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("query-input");
+    const sendBtn = document.getElementById("send-btn");
+    const voiceBtn = document.getElementById("voice-btn");
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+
+    function addMessage(role, text, meta = {}) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+
+      if (role === "agent" && (meta.blocked || (meta.pii_redacted && meta.pii_redacted.length) || (meta.sources && meta.sources.length))) {
+        const badges = document.createElement("div");
+        badges.className = "badges";
+        if (meta.blocked) {
+          const b = document.createElement("span");
+          b.className = "badge blocked";
+          b.textContent = `Guardrail: ${meta.block_category}`;
+          badges.appendChild(b);
+        }
+        if (meta.pii_redacted && meta.pii_redacted.length) {
+          const b = document.createElement("span");
+          b.className = "badge pii";
+          b.textContent = `PII Redacted: ${meta.pii_redacted.join(", ")}`;
+          badges.appendChild(b);
+        }
+        if (meta.sources) {
+          meta.sources.forEach(src => {
+            const b = document.createElement("span");
+            b.className = "badge source";
+            b.textContent = `Source: ${src}`;
+            badges.appendChild(b);
+          });
+        }
+        div.appendChild(badges);
+      }
+
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+      input.value = "";
+      addMessage("user", query);
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        });
+        const data = await res.json();
+        addMessage("agent", data.answer, data);
+      } catch (err) {
+        addMessage("agent", `Error: ${err.message}`);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    voiceBtn.addEventListener("click", async () => {
+      if (!isRecording) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const fd = new FormData();
+          fd.append("audio", blob, "voice.webm");
+          addMessage("user", "🎤 [Voice message sent...]");
+
+          try {
+            const res = await fetch("/api/voice", { method: "POST", body: fd });
+            const data = await res.json();
+            addMessage("user", `Transcript: "${data.transcript}"`);
+            addMessage("agent", data.answer, data);
+            if (data.audio_base64) {
+              const audio = new Audio(`data:${data.audio_mime};base64,${data.audio_base64}`);
+              audio.play();
+            }
+          } catch (err) {
+            addMessage("agent", `Voice error: ${err.message}`);
+          }
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        voiceBtn.classList.add("recording");
+        voiceBtn.textContent = "⏹ Stop";
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        voiceBtn.classList.remove("recording");
+        voiceBtn.textContent = "🎤 Speak";
+      }
+    });
+  </script>
+</body>
+</html>
