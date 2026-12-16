@@ -7,6 +7,7 @@ from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -50,13 +51,14 @@ def input_guard_node(state: AgentState) -> dict[str, Any]:
             "sources": [],
             "pii_redacted": [],
         }
+    new_messages: list[BaseMessage] = []
+    if not state.get("messages"):
+        new_messages.append(SystemMessage(content=SYSTEM_PROMPT))
+    new_messages.append(HumanMessage(content=state["user_query"]))
     return {
         "blocked": False,
         "block_category": "allowed",
-        "messages": [
-            SystemMessage(content=SYSTEM_PROMPT),
-            HumanMessage(content=state["user_query"]),
-        ],
+        "messages": new_messages,
     }
 
 
@@ -118,13 +120,13 @@ def build_graph():
     )
     graph.add_edge("tools", "agent")
     graph.add_edge("output_guard", END)
-    return graph.compile()
+    return graph.compile(checkpointer=MemorySaver())
 
 
 _compiled_graph = None
 
 
-def run_helpdesk_agent(query: str) -> dict[str, Any]:
+def run_helpdesk_agent(query: str, session_id: str = "default") -> dict[str, Any]:
     """Run a user query through the guarded HR/IT Helpdesk LangGraph."""
     global _compiled_graph
     if _compiled_graph is None:
@@ -132,14 +134,14 @@ def run_helpdesk_agent(query: str) -> dict[str, Any]:
 
     result = _compiled_graph.invoke(
         {
-            "messages": [],
             "user_query": query,
             "blocked": False,
             "block_category": "allowed",
             "final_answer": "",
             "sources": [],
             "pii_redacted": [],
-        }
+        },
+        config={"configurable": {"thread_id": session_id}},
     )
     return {
         "answer": result["final_answer"],

@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -19,6 +19,7 @@ app = FastAPI(title="HR/IT Helpdesk Agent", version="1.0.0")
 
 class ChatRequest(BaseModel):
     query: str
+    session_id: str = "default"
 
 
 class ChatResponse(BaseModel):
@@ -53,18 +54,21 @@ def index() -> FileResponse:
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(req: ChatRequest) -> ChatResponse:
-    result = run_helpdesk_agent(req.query)
+    result = run_helpdesk_agent(req.query, session_id=req.session_id)
     return ChatResponse(**result)
 
 
 @app.post("/api/voice", response_model=VoiceResponse)
-async def voice(audio: UploadFile = File(...)) -> VoiceResponse:
+async def voice(
+    audio: UploadFile = File(...),
+    session_id: str = Form("default"),
+) -> VoiceResponse:
     audio_bytes = await audio.read()
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio upload.")
 
     transcript = transcribe_audio(audio_bytes, filename=audio.filename or "recording.webm")
-    result = run_helpdesk_agent(transcript)
+    result = run_helpdesk_agent(transcript, session_id=session_id)
     tts_bytes = await synthesize_speech(result["answer"])
     audio_b64 = base64.b64encode(tts_bytes).decode("ascii")
 

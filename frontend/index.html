@@ -140,6 +140,7 @@
     const input = document.getElementById("query-input");
     const sendBtn = document.getElementById("send-btn");
     const voiceBtn = document.getElementById("voice-btn");
+    const sessionId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
 
     let mediaRecorder = null;
     let audioChunks = [];
@@ -192,7 +193,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query }),
+          body: JSON.stringify({ query, session_id: sessionId }),
         });
         const data = await res.json();
         addMessage("agent", data.answer, data);
@@ -213,6 +214,7 @@
           const blob = new Blob(audioChunks, { type: "audio/webm" });
           const fd = new FormData();
           fd.append("audio", blob, "voice.webm");
+          fd.append("session_id", sessionId);
           addMessage("user", "🎤 [Voice message sent...]");
 
           try {

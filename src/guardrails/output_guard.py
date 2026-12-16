@@ -18,7 +18,7 @@ PII_RULES: list[tuple[str, re.Pattern[str], str]] = [
     ),
     (
         "PHONE",
-        re.compile(r"(?<!\w)(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}\b"),
+        re.compile(r"(?<!\w)(?:\+\d{1,3}[\s.\-\u2010-\u2015]?)?(?:\(?\d{3}\)?[\s.\-\u2010-\u2015]?)\d{3}[\s.\-\u2010-\u2015]?\d{4}\b"),
         "[REDACTED_PHONE]",
     ),
     (
