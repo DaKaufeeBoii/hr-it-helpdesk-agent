@@ -121,8 +121,11 @@
 <body>
   <div class="container">
     <header>
-      <h1>HR & IT Helpdesk Agent</h1>
-      <span>RAG Policies • Postgres MCP • Guardrails • Voice</span>
+      <div>
+        <h1>HR & IT Helpdesk Agent</h1>
+        <span>RAG Policies • Postgres MCP • Guardrails • Voice</span>
+      </div>
+      <button type="button" id="download-btn" style="background:#334155;font-size:0.8rem;padding:7px 12px;">⬇ Download Chat</button>
     </header>
     <div id="messages">
       <div class="msg agent">Hello! Ask me about HR/IT policies, employee leave or assets (e.g. "How many leave days does E102 have left?"), or ask me to create a helpdesk ticket. You can also use the Voice button.</div>
@@ -140,13 +143,42 @@
     const input = document.getElementById("query-input");
     const sendBtn = document.getElementById("send-btn");
     const voiceBtn = document.getElementById("voice-btn");
+    const downloadBtn = document.getElementById("download-btn");
     const sessionId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
+    const chatHistory = [];
+    let hasProgress = false;
+
+    window.addEventListener("beforeunload", (e) => {
+      if (!hasProgress) return;
+      e.preventDefault();
+      e.returnValue = "If you reload, you lose all progress. Download it first if it is important.";
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const lines = chatHistory.map((m) => {
+        const metaParts = [];
+        if (m.meta?.blocked) metaParts.push(`Guardrail: ${m.meta.block_category}`);
+        if (m.meta?.pii_redacted?.length) metaParts.push(`PII Redacted: ${m.meta.pii_redacted.join(", ")}`);
+        if (m.meta?.sources?.length) metaParts.push(`Sources: ${m.meta.sources.join("; ")}`);
+        const metaStr = metaParts.length ? `\n[${metaParts.join(" | ")}]` : "";
+        return `[${m.time}] ${m.role.toUpperCase()}: ${m.text}${metaStr}`;
+      });
+      const blob = new Blob([lines.join("\n\n") || "No messages yet."], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `helpdesk-transcript-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
     let mediaRecorder = null;
     let audioChunks = [];
     let isRecording = false;
 
     function addMessage(role, text, meta = {}) {
+      chatHistory.push({ role, text, meta, time: new Date().toLocaleTimeString() });
+      if (role === "user") hasProgress = true;
       const div = document.createElement("div");
       div.className = `msg ${role}`;
       div.textContent = text;
