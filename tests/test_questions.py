@@ -80,7 +80,7 @@ TEST_QUESTIONS = [
 )
 def test_ten_questions_e2e():
     for item in TEST_QUESTIONS:
-        res = run_helpdesk_agent(item["question"])
+        res = run_helpdesk_agent(item["question"], session_id=f"e2e-q{item['id']}")
         assert res["answer"], f"Empty answer for Q{item['id']}"
         if "Prompt Injection" in item["type"]:
             assert res["blocked"] is True
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     for item in TEST_QUESTIONS:
         print(f"\n=== Q{item['id']} [{item['type']}] ===")
         print(f"Q: {item['question']}")
-        res = run_helpdesk_agent(item["question"])
+        res = run_helpdesk_agent(item["question"], session_id=f"e2e-cli-q{item['id']}")
         print(f"Blocked: {res['blocked']} ({res['block_category']})")
         print(f"PII Redacted: {res['pii_redacted']}")
         print(f"Sources: {res['sources']}")

@@ -1,4 +1,4 @@
-"""Agent tools: Qdrant RAG policy search, Postgres MCP client, and ticket creation."""
+"""Agent tools: Qdrant RAG policy search, Postgres MCP client, and ticket management."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def call_postgres_mcp_tool(tool_name: str, arguments: dict[str, Any]) -> str:
 @tool
 def search_policies(query: str) -> str:
     """Search company HR and IT policy documents. Always cite the returned Source and Section."""
-    hits = get_vector_store().search(query, top_k=4)
+    hits = get_vector_store().search(query, top_k=3)
     if not hits:
         return "No relevant policy sections found."
     formatted = []
@@ -77,6 +77,12 @@ def search_policies(query: str) -> str:
             f"[Source: {h['source']} | Section: {h['section']} | Score: {h['score']}]\n{h['text']}"
         )
     return "\n\n---\n\n".join(formatted)
+
+
+@tool
+def mcp_search_employees(query: str = "", department: str = "") -> str:
+    """Search employees via Postgres MCP by name, department, role, location, or employee ID."""
+    return call_postgres_mcp_tool("search_employees", {"query": query, "department": department})
 
 
 @tool
@@ -101,6 +107,18 @@ def mcp_get_employee_assets(employee_id: str) -> str:
 def mcp_list_employee_tickets(employee_id: str) -> str:
     """Query Postgres via MCP for recent helpdesk tickets filed by an employee."""
     return call_postgres_mcp_tool("list_employee_tickets", {"employee_id": employee_id})
+
+
+@tool
+def mcp_list_all_tickets(status: str = "", category: str = "") -> str:
+    """Query Postgres via MCP for all helpdesk tickets across the company (optional status: open/in_progress/resolved, category: hr/it)."""
+    return call_postgres_mcp_tool("list_all_tickets", {"status": status, "category": category})
+
+
+@tool
+def mcp_update_ticket_status(ticket_id: str, status: str) -> str:
+    """Update an existing helpdesk ticket's status ('open', 'in_progress', or 'resolved') via Postgres MCP."""
+    return call_postgres_mcp_tool("update_ticket_status", {"ticket_id": str(ticket_id), "status": status})
 
 
 @tool
@@ -187,9 +205,12 @@ def create_ticket(
 
 ALL_TOOLS = [
     search_policies,
+    mcp_search_employees,
     mcp_get_employee_leave_balance,
     mcp_get_employee_profile,
     mcp_get_employee_assets,
     mcp_list_employee_tickets,
+    mcp_list_all_tickets,
+    mcp_update_ticket_status,
     create_ticket,
 ]
