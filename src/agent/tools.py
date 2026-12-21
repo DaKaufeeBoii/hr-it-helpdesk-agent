@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 from typing import Any
 
 import httpx
@@ -18,12 +19,15 @@ from src.config import BASE_DIR, get_settings
 from src.rag.ingest import PolicyVectorStore
 
 _vector_store: PolicyVectorStore | None = None
+_vector_store_lock = threading.Lock()
 
 
 def get_vector_store() -> PolicyVectorStore:
     global _vector_store
     if _vector_store is None:
-        _vector_store = PolicyVectorStore()
+        with _vector_store_lock:
+            if _vector_store is None:
+                _vector_store = PolicyVectorStore()
     return _vector_store
 
 
