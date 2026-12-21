@@ -16,9 +16,14 @@ class Settings(BaseSettings):
     )
 
     openai_api_key: str = ""
-    openai_model: str = "gpt-4o-mini"
+    gemini_api_key: str = ""
+    openai_model: str = "gemini-2.5-flash"
     openai_embedding_model: str = "text-embedding-3-small"
-    openai_base_url: str | None = None
+    openai_base_url: str | None = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+    def model_post_init(self, __context: object) -> None:
+        if not self.openai_api_key and self.gemini_api_key:
+            self.openai_api_key = self.gemini_api_key
 
     database_url: str = "postgresql://helpdesk:helpdesk_pass@localhost:5432/helpdesk_db"
     qdrant_url: str | None = "http://localhost:6333"
