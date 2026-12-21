@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     openai_api_key: str = ""
     gemini_api_key: str = ""
-    openai_model: str = "gemini-2.5-flash"
+    openai_model: str = "gemini-3.5-flash-lite"
     openai_embedding_model: str = "text-embedding-3-small"
     openai_base_url: str | None = "https://generativelanguage.googleapis.com/v1beta/openai/"
 

@@ -92,22 +92,33 @@ def agent_node(state: AgentState) -> dict[str, Any]:
 
     settings = get_settings()
     models_to_try = [settings.openai_model]
-    for fallback in ("openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
-        if fallback not in models_to_try:
-            models_to_try.append(fallback)
+    if "gemini-3.5-flash-lite" not in models_to_try:
+        models_to_try.append("gemini-3.5-flash-lite")
 
     last_err: Exception | None = None
     for attempt in range(3):
         for model_name in models_to_try:
             try:
-                llm = ChatOpenAI(
-                    model=model_name,
-                    api_key=settings.openai_api_key,
-                    base_url=settings.openai_base_url,
-                    temperature=0,
-                    max_retries=0,
-                    timeout=25,
-                ).bind_tools(ALL_TOOLS)
+                is_gemini = "generativelanguage.googleapis.com" in (settings.openai_base_url or "") or model_name.startswith("gemini")
+                if is_gemini:
+                    from langchain_google_genai import ChatGoogleGenerativeAI
+
+                    llm = ChatGoogleGenerativeAI(
+                        model=model_name,
+                        google_api_key=settings.openai_api_key,
+                        temperature=0,
+                        max_retries=0,
+                        timeout=25,
+                    ).bind_tools(ALL_TOOLS)
+                else:
+                    llm = ChatOpenAI(
+                        model=model_name,
+                        api_key=settings.openai_api_key,
+                        base_url=settings.openai_base_url,
+                        temperature=0,
+                        max_retries=0,
+                        timeout=25,
+                    ).bind_tools(ALL_TOOLS)
                 response = llm.invoke(state["messages"])
                 return {"messages": [response]}
             except (RateLimitError, NotFoundError, BadRequestError) as exc:
@@ -173,7 +184,16 @@ def _build_suggestions(tool_names: list[str], answer_text: str) -> list[str]:
 def output_guard_node(state: AgentState) -> dict[str, Any]:
     turn_msgs = _current_turn_messages(state["messages"])
     last_msg = turn_msgs[-1]
-    raw_text = last_msg.content if isinstance(last_msg.content, str) else str(last_msg.content)
+    if isinstance(last_msg.content, str):
+        raw_text = last_msg.content
+    elif isinstance(last_msg.content, list):
+        raw_text = "".join(
+            block.get("text", "") if isinstance(block, dict) else str(block)
+            for block in last_msg.content
+            if not isinstance(block, dict) or block.get("type") == "text"
+        )
+    else:
+        raw_text = str(last_msg.content)
 
     trace: list[dict[str, str]] = [
         {"step": "Input Guardrail", "status": "passed", "detail": "Prompt injection & HR/IT scope check"}
